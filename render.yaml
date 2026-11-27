@@ -1,0 +1,19 @@
+services:
+  - type: web
+    name: farmaformula-tiangua
+    runtime: node
+    plan: free
+    branch: main
+    autoDeployTrigger: commit
+    buildCommand: npm ci
+    startCommand: npm start
+    healthCheckPath: /healthz
+    envVars:
+      - key: NODE_VERSION
+        value: 24.14.1
+      - key: GITHUB_DATA_REPOSITORY
+        value: iamnothuman7/farmaformula-tiangua-dados
+      - key: GITHUB_DATA_TOKEN
+        sync: false
+      - key: ADMIN_PASSWORD
+        sync: false

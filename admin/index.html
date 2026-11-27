@@ -1,0 +1,218 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="robots" content="noindex, nofollow">
+  <meta name="theme-color" content="#102b20">
+  <title>Painel administrativo | Farmafórmula Tianguá</title>
+  <link rel="icon" href="../assets/icone.webp" type="image/webp">
+  <link rel="stylesheet" href="admin.css">
+  <script src="admin.js" defer></script>
+</head>
+<body>
+  <a class="skip-link" href="#painel">Pular para o conteúdo</a>
+  <header class="site-header">
+    <div class="header-inner">
+      <a class="brand" href="../" aria-label="Farmafórmula Tianguá, site público">
+        <img src="../assets/marca-clara.webp" alt="Farmafórmula Tianguá" width="370" height="203">
+      </a>
+      <div class="header-actions">
+        <a class="site-link" href="../" target="_blank" rel="noopener">Ver site <span aria-hidden="true">↗</span></a>
+        <button id="logout" class="button button-header" type="button" hidden>Sair</button>
+      </div>
+    </div>
+  </header>
+
+  <main id="painel" class="main-shell" tabindex="-1">
+    <div id="loading" class="loading-card" role="status">Verificando acesso ao painel…</div>
+
+    <section id="login-view" class="login-view" aria-labelledby="login-title" hidden>
+      <div class="login-intro">
+        <p class="eyebrow">Farmafórmula Tianguá</p>
+        <h1 id="login-title">Painel<br>administrativo</h1>
+        <p>Gerencie o catálogo e as informações da unidade.</p>
+      </div>
+      <form id="login-form" class="login-form">
+        <h2>Acesse o painel</h2>
+        <label for="password">Senha</label>
+        <input id="password" name="password" type="password" autocomplete="current-password" maxlength="512" required>
+        <button id="login-button" type="submit" class="button button-primary">Entrar</button>
+        <p id="login-feedback" class="feedback" role="status" aria-live="polite"></p>
+        <button id="retry-login" type="button" class="button button-quiet" hidden>Tentar novamente</button>
+      </form>
+    </section>
+
+    <section id="dashboard" class="dashboard" aria-labelledby="dashboard-title" hidden>
+      <div class="dashboard-intro">
+        <div>
+          <p class="eyebrow">Farmafórmula Tianguá</p>
+          <h1 id="dashboard-title" tabindex="-1">Painel administrativo</h1>
+        </div>
+        <button id="reload-content" class="button button-secondary" type="button">Recarregar dados</button>
+      </div>
+      <p id="dashboard-feedback" class="feedback" role="status" aria-live="polite"></p>
+
+      <div id="dashboard-content" hidden>
+        <div class="tabs" role="tablist" aria-label="Seções do painel">
+          <button id="products-tab" class="tab" type="button" role="tab" aria-selected="true" aria-controls="products-panel">Produtos</button>
+          <button id="settings-tab" class="tab" type="button" role="tab" aria-selected="false" aria-controls="settings-panel" tabindex="-1">Informações do site</button>
+        </div>
+
+        <section id="products-panel" class="products-panel" role="tabpanel" aria-labelledby="products-tab">
+          <div class="product-list panel">
+            <div class="panel-heading">
+              <div>
+                <h2>Catálogo</h2>
+                <p id="product-count" class="muted"></p>
+              </div>
+              <button id="new-product" class="button button-primary" type="button">Novo produto</button>
+            </div>
+            <div class="filters">
+              <div class="field">
+                <label for="product-search">Buscar por nome ou marca</label>
+                <input id="product-search" type="search" placeholder="Buscar produto">
+              </div>
+              <div class="field">
+                <label for="product-filter">Status</label>
+                <select id="product-filter">
+                  <option value="all">Todos</option>
+                  <option value="draft">Rascunhos</option>
+                  <option value="published">Publicados</option>
+                  <option value="archived">Arquivados</option>
+                </select>
+              </div>
+            </div>
+            <p id="empty-products" class="empty-products"></p>
+            <ul id="products" class="product-rows" aria-label="Produtos cadastrados"></ul>
+          </div>
+
+          <section id="editor" class="panel editor" aria-labelledby="editor-title" hidden>
+            <div class="panel-heading">
+              <div>
+                <h2 id="editor-title" tabindex="-1">Novo produto</h2>
+                <p id="editor-state" class="muted"></p>
+              </div>
+              <button id="close-editor" class="button button-quiet" type="button">Fechar</button>
+            </div>
+            <form id="product-form">
+              <fieldset id="product-fields" class="form-fields">
+                <legend class="visually-hidden">Detalhes do produto</legend>
+                <div class="field span-all">
+                  <label for="product-name">Nome do produto</label>
+                  <input id="product-name" maxlength="120" autocomplete="off" required>
+                </div>
+                <div class="field">
+                  <label for="product-brand">Marca</label>
+                  <input id="product-brand" maxlength="100" autocomplete="off">
+                </div>
+                <div class="field">
+                  <label for="product-size">Volume ou tamanho</label>
+                  <input id="product-size" maxlength="60" placeholder="Ex. 150 ml" autocomplete="off">
+                </div>
+                <div class="field span-all">
+                  <label for="product-category">Categoria</label>
+                  <select id="product-category">
+                    <option value="cosmeticos">Cosméticos</option>
+                    <option value="higiene">Higiene pessoal</option>
+                    <option value="perfumaria">Perfumaria</option>
+                  </select>
+                </div>
+                <div class="field span-all">
+                  <label for="product-description">Descrição do catálogo</label>
+                  <textarea id="product-description" rows="4" maxlength="700" aria-describedby="description-hint"></textarea>
+                  <p id="description-hint" class="field-hint">Use as informações da embalagem do produto.</p>
+                </div>
+                <div class="field span-all">
+                  <label for="product-verification">Comprovação para publicação</label>
+                  <textarea id="product-verification" rows="3" maxlength="500" aria-describedby="verification-hint"></textarea>
+                  <p id="verification-hint" class="field-hint">Registre a referência da regularização ou a confirmação da equipe farmacêutica. Essa informação fica no painel.</p>
+                </div>
+                <div class="field span-all image-field">
+                  <label for="product-image">Foto do produto</label>
+                  <div id="image-summary" class="image-summary" hidden>
+                    <img id="current-image" alt="Prévia da foto do produto" width="64" height="64">
+                    <button id="remove-image" class="button button-quiet" type="button">Remover foto</button>
+                  </div>
+                  <input id="product-image" type="file" accept="image/jpeg,image/png,image/webp" aria-describedby="image-hint">
+                  <p id="image-hint" class="field-hint">JPG, PNG ou WebP de até 2 MB.</p>
+                </div>
+                <div class="form-actions span-all">
+                  <button id="save-draft" class="button button-primary" type="submit">Salvar rascunho</button>
+                  <button id="show-preview" class="button button-secondary" type="button">Pré-visualizar</button>
+                  <button id="archive-product" class="button button-quiet" type="button" hidden>Arquivar</button>
+                  <button id="delete-product" class="button button-danger" type="button" hidden>Excluir</button>
+                </div>
+              </fieldset>
+              <p id="editor-feedback" class="feedback" role="status" aria-live="polite"></p>
+            </form>
+
+            <section id="product-preview" class="preview" aria-labelledby="preview-title" hidden>
+              <div class="panel-heading">
+                <h3 id="preview-title" tabindex="-1">Prévia do catálogo</h3>
+                <button id="close-preview" class="button button-quiet" type="button">Fechar prévia</button>
+              </div>
+              <article class="preview-card" aria-label="Apresentação do produto">
+                <div id="preview-image-area" class="preview-image-area">
+                  <img id="preview-image" alt="" hidden>
+                  <span id="preview-image-empty">Sem foto</span>
+                </div>
+                <div class="preview-copy">
+                  <p id="preview-category" class="eyebrow"></p>
+                  <h4 id="preview-name"></h4>
+                  <p id="preview-details" class="muted"></p>
+                  <p id="preview-description"></p>
+                </div>
+              </article>
+              <div class="preview-actions">
+                <p id="preview-hint" class="field-hint"></p>
+                <button id="publish-product" class="button button-primary" type="button">Publicar produto</button>
+              </div>
+            </section>
+          </section>
+        </section>
+
+        <section id="settings-panel" class="panel settings-panel" role="tabpanel" aria-labelledby="settings-tab" hidden>
+          <div class="panel-heading">
+            <div>
+              <h2>Informações do site</h2>
+              <p class="muted">As informações salvas aqui são atualizadas no site público.</p>
+            </div>
+          </div>
+          <form id="settings-form">
+            <fieldset id="settings-fields" class="form-fields">
+              <legend class="visually-hidden">Informações públicas da unidade</legend>
+              <div class="field span-all">
+                <label for="hero-description">Descrição da abertura do site</label>
+                <textarea id="hero-description" rows="3" maxlength="400"></textarea>
+              </div>
+              <div class="field">
+                <label for="whatsapp">WhatsApp</label>
+                <input id="whatsapp" type="tel" autocomplete="tel" maxlength="30" placeholder="(88) 99300-6216" aria-describedby="phone-hint">
+                <p id="phone-hint" class="field-hint">Informe o DDD e o número da unidade.</p>
+              </div>
+              <div class="field">
+                <label for="hours">Horário de funcionamento</label>
+                <textarea id="hours" rows="3" maxlength="220"></textarea>
+              </div>
+              <div class="field span-all">
+                <label for="address">Endereço</label>
+                <textarea id="address" rows="2" maxlength="220"></textarea>
+              </div>
+              <div class="field span-all">
+                <label for="notice">Aviso no site</label>
+                <textarea id="notice" rows="3" maxlength="600" aria-describedby="notice-hint"></textarea>
+                <p id="notice-hint" class="field-hint">Deixe em branco para ocultar o aviso.</p>
+              </div>
+              <div class="form-actions span-all">
+                <button class="button button-primary" type="submit">Salvar informações</button>
+              </div>
+            </fieldset>
+            <p id="settings-feedback" class="feedback" role="status" aria-live="polite"></p>
+          </form>
+        </section>
+      </div>
+    </section>
+  </main>
+</body>
+</html>

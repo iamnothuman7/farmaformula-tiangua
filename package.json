@@ -1,0 +1,16 @@
+{
+  "name": "farmaformula-tiangua",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "engines": {
+    "node": ">=24 <25"
+  },
+  "scripts": {
+    "start": "node server.mjs",
+    "dev": "node --env-file-if-exists=.env server.mjs"
+  },
+  "dependencies": {
+    "sharp": "0.35.5"
+  }
+}

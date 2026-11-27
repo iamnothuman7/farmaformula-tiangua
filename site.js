@@ -1,0 +1,283 @@
+document.documentElement.dataset.js = "true";
+
+const mobile = matchMedia("(max-width: 51rem)");
+const reducedMotion = matchMedia("(prefers-reduced-motion: reduce)");
+const motionButtons = document.querySelectorAll("[data-motion-toggle]");
+let motionPaused = false;
+try {
+  motionPaused = sessionStorage.getItem("farmaformula-motion") === "paused";
+} catch {}
+
+const motionAllowed = () => !motionPaused && !reducedMotion.matches;
+
+const menuToggle = document.querySelector(".menu-toggle");
+const navigation = document.querySelector(".topnav");
+
+function setMenu(open) {
+  navigation.dataset.open = open;
+  menuToggle.setAttribute("aria-expanded", String(open));
+  menuToggle.setAttribute("aria-label", open ? "Fechar menu" : "Abrir menu");
+}
+
+menuToggle.addEventListener("click", () => setMenu(navigation.dataset.open !== "true"));
+navigation.addEventListener("click", (event) => {
+  if (event.target.closest("a")) setMenu(false);
+});
+document.addEventListener("click", (event) => {
+  if (navigation.dataset.open === "true" && !event.target.closest(".topbar-inner")) setMenu(false);
+});
+document.addEventListener("keydown", (event) => {
+  if (event.key === "Escape" && navigation.dataset.open === "true") {
+    setMenu(false);
+    menuToggle.focus();
+  }
+});
+
+const journey = document.querySelector("[data-journey]");
+const product = document.querySelector("[data-product]");
+const canvas = product.querySelector(".product-canvas");
+const stops = Array.from(journey.querySelectorAll("[data-product-stop]"));
+const poses = [
+  { yaw: -11, pitch: 9 },
+  { yaw: 339, pitch: -13 },
+  { yaw: 718, pitch: 17 },
+  { yaw: 736, pitch: -5 },
+];
+let travel;
+let frame = 0;
+let model = null;
+let modelLoading = false;
+
+const clamp = (value, min, max) => Math.min(max, Math.max(min, value));
+const mix = (from, to, amount) => from + (to - from) * amount;
+
+function measureTravel() {
+  journey.dataset.motion = String(motionAllowed());
+  if (!motionAllowed()) {
+    travel = null;
+    return;
+  }
+
+  const box = journey.getBoundingClientRect();
+  const height = journey.querySelector(".product-stage").offsetHeight;
+  const onMobile = mobile.matches;
+  const points = stops.map((stop, index) => {
+    const location = stop.getBoundingClientRect();
+    const settings = stop.dataset;
+    const y = index === 0 ? location.top - box.top : height * Number(onMobile ? settings.mobileScreenY : settings.screenY);
+    return {
+      at: index === 0 ? 0 : Math.max(1, location.top - box.top - y),
+      x: location.left - box.left,
+      y,
+      angle: Number(onMobile ? settings.mobileRotation : settings.rotation),
+      scale: Number(onMobile ? settings.mobileScale : settings.scale),
+    };
+  });
+
+  travel = { top: box.top + scrollY, height, points, onMobile };
+  queueFrame();
+}
+
+function drawProduct(timestamp) {
+  frame = 0;
+  if (!travel) return;
+  const { top, height, points, onMobile } = travel;
+  const position = Math.max(0, scrollY - top);
+  const last = points.at(-1);
+  if (position > last.at + height) return;
+
+  const next = points.slice(1).findIndex((point) => position < point.at);
+  const index = next === -1 ? points.length - 2 : next;
+  const from = points[index];
+  const to = points[index + 1];
+  const progress = clamp((position - from.at) / (to.at - from.at), 0, 1);
+  const ease = progress * progress * (3 - 2 * progress);
+  const arc = Math.sin(progress * Math.PI);
+  const direction = Math.sign(to.x - from.x);
+  const initialFall = index === 0 ? .13 : .15;
+  const idle = clamp(1 - position / 170, 0, 1);
+  const floating = Math.sin(timestamp / 1120) * idle;
+  const fall = arc * height * (onMobile ? .09 : initialFall) - floating * (onMobile ? 4 : 8);
+  const tumble = arc * (onMobile ? 19 : index === 1 ? 74 : 36) * direction;
+  const afterLanding = clamp((position - last.at) / (height * .37), 0, 1);
+  const visibility = 1 - afterLanding ** 3;
+
+  product.style.setProperty("--x", `${mix(from.x, to.x, ease).toFixed(2)}px`);
+  product.style.setProperty("--y", `${(mix(from.y, to.y, ease) + fall + afterLanding * height * .12).toFixed(2)}px`);
+  product.style.setProperty("--tilt", `${(mix(from.angle, to.angle, ease) + tumble).toFixed(2)}deg`);
+  product.style.setProperty("--yaw", `${(arc * direction * (onMobile ? 29 : 52)).toFixed(2)}deg`);
+  product.style.setProperty("--scale", (mix(from.scale, to.scale, ease) + arc * .06 - afterLanding * .09).toFixed(3));
+  product.style.setProperty("--visibility", visibility.toFixed(3));
+
+  if (model && visibility > 0) {
+    const startPose = poses[index];
+    const endPose = poses[index + 1];
+    const roll = [36, -143, 69][index] * arc;
+    const pitch = [43, -59, 54][index] * arc;
+    model.draw({
+      angle: mix(from.angle, to.angle, ease) + roll * (onMobile ? .82 : 1),
+      yaw: mix(startPose.yaw, endPose.yaw, ease) + (index === 2 ? 42 * arc : 0) + floating * 7,
+      pitch: mix(startPose.pitch, endPose.pitch, ease) + pitch + Math.cos(timestamp / 1530) * idle * 4,
+    });
+  }
+  if (idle && !document.hidden) queueFrame();
+}
+
+function queueFrame() {
+  if (!frame) frame = requestAnimationFrame(drawProduct);
+}
+
+async function loadBottleModel() {
+  if (!motionAllowed() || model || modelLoading) return;
+  modelLoading = true;
+  try {
+    const logo = product.querySelector(".product-print img");
+    const [{ createBottleScene }] = await Promise.all([import("./product-3d.js"), logo.decode()]);
+    const renderer = createBottleScene(canvas, logo);
+    if (!renderer) return;
+
+    const resize = () => {
+      renderer.resize(canvas.clientWidth, canvas.clientHeight);
+      queueFrame();
+    };
+    model = renderer;
+    resize();
+    new ResizeObserver(resize).observe(canvas);
+    product.dataset.renderer = "webgl";
+    canvas.addEventListener("webglcontextlost", () => {
+      delete product.dataset.renderer;
+      model = null;
+    });
+  } catch {
+    // Browsers without WebGL retain the lightweight product image.
+  } finally {
+    modelLoading = false;
+  }
+}
+
+function updateMotion() {
+  const enabled = motionAllowed();
+  document.documentElement.dataset.moving = String(enabled);
+  for (const button of motionButtons) {
+    const label = enabled ? "Pausar movimento" : "Retomar movimento";
+    button.setAttribute("aria-label", label);
+    button.title = label;
+    button.hidden = reducedMotion.matches;
+  }
+  measureTravel();
+  loadBottleModel();
+}
+
+for (const button of motionButtons) {
+  button.addEventListener("click", () => {
+    motionPaused = !motionPaused;
+    try {
+      sessionStorage.setItem("farmaformula-motion", motionPaused ? "paused" : "playing");
+    } catch {}
+    updateMotion();
+  });
+}
+
+updateMotion();
+addEventListener("scroll", queueFrame, { passive: true });
+addEventListener("resize", measureTravel, { passive: true });
+reducedMotion.addEventListener("change", updateMotion);
+document.addEventListener("visibilitychange", queueFrame);
+document.fonts.ready.then(measureTravel);
+new ResizeObserver(measureTravel).observe(journey);
+
+const revealObserver = new IntersectionObserver((entries, observer) => {
+  for (const entry of entries) {
+    if (!entry.isIntersecting) continue;
+    if (motionAllowed()) entry.target.dataset.entered = "true";
+    observer.unobserve(entry.target);
+  }
+}, { threshold: .18 });
+
+for (const section of document.querySelectorAll(".process-scene, .about, .catalog, .faq, .visit")) {
+  revealObserver.observe(section);
+}
+
+const categoryNames = { cosmeticos: "Cosméticos", higiene: "Higiene pessoal", perfumaria: "Perfumaria" };
+const categorySelect = document.querySelector("#catalog-category");
+const catalogGrid = document.querySelector("[data-catalog-grid]");
+const catalogStatus = document.querySelector("[data-catalog-status]");
+
+function renderCatalog(products) {
+  const category = categorySelect.value;
+  const visible = products.filter((product) => !category || product.category === category);
+  catalogStatus.textContent = visible.length ? `${visible.length} ${visible.length === 1 ? "item" : "itens"}` : "Nenhum item nessa categoria.";
+
+  const cards = visible.map((item) => {
+    const article = document.createElement("article");
+    article.className = "catalog-card";
+
+    const picture = document.createElement("div");
+    picture.className = "catalog-card-image";
+    const image = document.createElement("img");
+    const hasImage = /^\/(?:media|assets)\/[a-zA-Z0-9._/-]+\.(?:webp|png|jpg|jpeg)$/i.test(item.image || "");
+    image.src = hasImage ? item.image : "assets/icone.webp";
+    if (!hasImage) image.dataset.placeholder = "";
+    image.alt = "";
+    image.loading = "lazy";
+    image.decoding = "async";
+    picture.append(image);
+
+    const body = document.createElement("div");
+    body.className = "catalog-card-body";
+    const metadata = document.createElement("p");
+    metadata.className = "catalog-card-meta";
+    metadata.textContent = [categoryNames[item.category], item.brand, item.size].filter(Boolean).join(" · ");
+    const title = document.createElement("h3");
+    title.textContent = item.name;
+    const description = document.createElement("p");
+    description.className = "catalog-card-description";
+    description.textContent = item.description;
+    body.append(metadata, title, description);
+    article.append(picture, body);
+    return article;
+  });
+  catalogGrid.replaceChildren(...cards);
+}
+
+function updateSiteSettings(settings) {
+  for (const field of document.querySelectorAll("[data-site]")) {
+    const value = settings[field.dataset.site];
+    if (typeof value !== "string") continue;
+    if (value || field.hidden) field.textContent = value;
+    if (field.matches(".hours, .notice")) field.hidden = !value;
+  }
+
+  if (settings.whatsapp === "") {
+    for (const link of document.querySelectorAll('a[href^="https://wa.me/"], a[href^="tel:"]')) link.hidden = true;
+    return;
+  }
+  if (!/^55\d{10,11}$/.test(settings.whatsapp)) return;
+  for (const link of document.querySelectorAll('a[href^="https://wa.me/"]')) {
+    link.href = `https://wa.me/${settings.whatsapp}`;
+  }
+  const phone = document.querySelector('a[href^="tel:"]');
+  const parts = settings.whatsapp.match(/^55(\d{2})(\d{4,5})(\d{4})$/);
+  phone.href = `tel:+${settings.whatsapp}`;
+  phone.textContent = `(${parts[1]}) ${parts[2]}-${parts[3]}`;
+}
+
+async function loadSiteContent() {
+  try {
+    const response = await fetch("/api/site", { headers: { accept: "application/json" } });
+    if (!response.ok) return;
+    const { settings, products } = await response.json();
+    if (settings) updateSiteSettings(settings);
+    if (!products?.length) return;
+
+    document.querySelector("[data-catalog-tools]").hidden = false;
+    document.querySelector("[data-catalog-empty]").hidden = true;
+    catalogGrid.hidden = false;
+    renderCatalog(products);
+    categorySelect.addEventListener("change", () => renderCatalog(products));
+  } catch {
+    // The built-in contact information remains available when the catalog is offline.
+  }
+}
+
+loadSiteContent();
