@@ -217,16 +217,28 @@
           <p>Consulte cosméticos, itens de higiene pessoal e perfumaria na unidade de Tianguá.</p>
         </div>
         <div class="catalog-tools" data-catalog-tools hidden>
-          <label for="catalog-category">Categoria</label>
-          <select id="catalog-category">
-            <option value="">Todas as categorias</option>
-            <option value="cosmeticos">Cosméticos</option>
-            <option value="higiene">Higiene pessoal</option>
-            <option value="perfumaria">Perfumaria</option>
-          </select>
+          <span class="category-filter-label" id="catalog-category-label">Categoria</span>
+          <div class="category-filter">
+            <div class="category-filter-trigger" id="catalog-category" role="combobox" tabindex="0"
+              aria-labelledby="catalog-category-label" aria-controls="catalog-category-options" aria-expanded="false">
+              <span class="category-filter-icon" aria-hidden="true"></span>
+              <span class="category-filter-value">Todas as categorias</span>
+              <span class="category-filter-chevron" aria-hidden="true"></span>
+            </div>
+            <div class="category-filter-options" id="catalog-category-options" role="listbox" aria-labelledby="catalog-category-label" hidden>
+              <div id="catalog-category-all" role="option" data-category="" aria-selected="true">Todas as categorias</div>
+              <div id="catalog-category-cosmetics" role="option" data-category="cosmeticos" aria-selected="false">Cosméticos</div>
+              <div id="catalog-category-hygiene" role="option" data-category="higiene" aria-selected="false">Higiene pessoal</div>
+              <div id="catalog-category-perfumery" role="option" data-category="perfumaria" aria-selected="false">Perfumaria</div>
+            </div>
+          </div>
           <p class="catalog-status" role="status" data-catalog-status></p>
+          <div class="catalog-navigation" hidden>
+            <button type="button" class="catalog-arrow" data-catalog-previous aria-label="Produtos anteriores" aria-controls="catalog-products" aria-disabled="true"></button>
+            <button type="button" class="catalog-arrow" data-catalog-next aria-label="Próximos produtos" aria-controls="catalog-products" aria-disabled="true"></button>
+          </div>
         </div>
-        <div class="catalog-grid" data-catalog-grid hidden></div>
+        <div class="catalog-grid" id="catalog-products" data-catalog-grid hidden></div>
         <template id="catalog-order">
           <a class="pill pill-dark catalog-card-order" target="_blank" rel="noopener noreferrer">
             <svg class="icon" aria-hidden="true"><use href="#i-whatsapp"></use></svg> Pedir pelo WhatsApp

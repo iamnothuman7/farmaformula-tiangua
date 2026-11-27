@@ -60,6 +60,7 @@ const staticPages = new Map([
   ['/product-poses.js', 'product-poses.js'],
   ['/product-order.js', 'product-order.js'],
   ['/product-sequence.js', 'product-sequence.js'],
+  ['/product-sequence-manifest.js', 'product-sequence-manifest.js'],
   ['/styles.css', 'styles.css'],
   ['/assets/tres.module.js', 'assets/tres.module.js'],
   ['/admin/', 'admin/index.html'],

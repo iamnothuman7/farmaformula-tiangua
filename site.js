@@ -35,6 +35,7 @@ const journey = document.querySelector("[data-journey]");
 const product = document.querySelector("[data-product]");
 const canvas = product.querySelector(".product-canvas");
 const stage = journey.querySelector(".product-stage");
+const productTrack = stage.parentElement;
 const productImage = product.querySelector(".product-image");
 const handoff = document.querySelector(".handoff");
 const stops = Array.from(journey.querySelectorAll("[data-product-stop]"));
@@ -83,11 +84,15 @@ function measureTravel() {
   });
 
   const top = box.top + scrollY;
+  const landingAt = points.at(-1).at;
+  // Let the browser hold the compact stage steady during momentum scrolling,
+  // then release it at the exact document position of the handoff.
+  if (compactRenderer) productTrack.style.blockSize = `${landingAt + height}px`;
   travel = {
     top, height, points, onMobile,
     viewportWidth: innerWidth,
-    end: top + points.at(-1).at + height,
-    stickyEnd: box.height - height,
+    end: top + landingAt + height,
+    stickyEnd: compactRenderer ? landingAt : box.height - height,
   };
   lastPosition = undefined;
   queueFrame();
@@ -132,7 +137,7 @@ function drawProduct(timestamp) {
   const contact = index === finalStep ? clamp((progress - .78) / .22, 0, 1) : 0;
 
   const x = mix(from.x, to.x, ease).toFixed(2);
-  const y = (bottleY + (compactRenderer ? position : -fromTop)).toFixed(2);
+  const y = (bottleY - fromTop).toFixed(2);
   const scale = (mix(from.scale, to.scale, ease) + arc * (index === finalStep ? 0 : .06)).toFixed(4);
   product.style.transform = `translate3d(${x}px, ${y}px, 0) translate(-50%, -50%) scale(${scale})`;
   if (landing !== lastLanding) {
@@ -256,14 +261,151 @@ for (const section of document.querySelectorAll(".process-scene, .about, .catalo
 }
 
 const categoryNames = { cosmeticos: "Cosméticos", higiene: "Higiene pessoal", perfumaria: "Perfumaria" };
-const categorySelect = document.querySelector("#catalog-category");
 const catalogGrid = document.querySelector("[data-catalog-grid]");
 const catalogStatus = document.querySelector("[data-catalog-status]");
-
 const catalogOrder = document.querySelector("#catalog-order");
+const catalogNavigation = document.querySelector(".catalog-navigation");
+const catalogPrevious = document.querySelector("[data-catalog-previous]");
+const catalogNext = document.querySelector("[data-catalog-next]");
+const catalogCarousel = matchMedia("(max-width: 42rem)");
 
-function renderCatalog(products, whatsapp) {
-  const category = categorySelect.value;
+function connectCategoryFilter(onChange) {
+  const trigger = document.querySelector("#catalog-category");
+  const value = trigger.querySelector(".category-filter-value");
+  const menu = document.querySelector("#catalog-category-options");
+  const options = Array.from(menu.children);
+  let selected = 0;
+  let active = 0;
+  let search = "";
+  let lastKey = 0;
+
+  function activate(index) {
+    options[active].removeAttribute("data-active");
+    active = Math.min(options.length - 1, Math.max(0, index));
+    const option = options[active];
+    option.dataset.active = "";
+    trigger.setAttribute("aria-activedescendant", option.id);
+    if (option.offsetTop < menu.scrollTop) menu.scrollTop = option.offsetTop;
+    const bottom = option.offsetTop + option.offsetHeight;
+    if (bottom > menu.scrollTop + menu.clientHeight) menu.scrollTop = bottom - menu.clientHeight;
+  }
+
+  function open() {
+    menu.hidden = false;
+    menu.scrollTop = 0;
+    trigger.setAttribute("aria-expanded", "true");
+    trigger.focus({ preventScroll: true });
+    activate(selected);
+  }
+
+  function close() {
+    if (menu.hidden) return;
+    options[active].removeAttribute("data-active");
+    menu.hidden = true;
+    trigger.setAttribute("aria-expanded", "false");
+    trigger.removeAttribute("aria-activedescendant");
+    search = "";
+  }
+
+  function choose(index) {
+    close();
+    if (index === selected) return;
+    options[selected].setAttribute("aria-selected", "false");
+    selected = index;
+    const option = options[selected];
+    option.setAttribute("aria-selected", "true");
+    value.textContent = option.textContent;
+    onChange(option.dataset.category);
+  }
+
+  trigger.addEventListener("click", () => {
+    if (menu.hidden) open();
+    else close();
+  });
+
+  menu.addEventListener("click", (event) => {
+    const index = options.indexOf(event.target.closest("[role='option']"));
+    if (index < 0) return;
+    choose(index);
+    trigger.focus({ preventScroll: true });
+  });
+
+  document.addEventListener("pointerdown", (event) => {
+    if (!trigger.parentElement.contains(event.target)) close();
+  });
+  trigger.addEventListener("blur", (event) => {
+    if (event.relatedTarget && !menu.contains(event.relatedTarget)) close();
+  });
+
+  const comparable = (text) => text.toLocaleLowerCase("pt-BR").normalize("NFD").replace(/\p{M}/gu, "");
+  trigger.addEventListener("keydown", (event) => {
+    if (event.ctrlKey || event.metaKey || event.isComposing) return;
+    const key = event.key;
+    if (key === "Tab") {
+      if (!menu.hidden) choose(active);
+      return;
+    }
+    if (key === "Escape") {
+      if (!menu.hidden) {
+        event.preventDefault();
+        event.stopPropagation();
+        close();
+      }
+      return;
+    }
+    if (key === "Enter" || key === " ") {
+      event.preventDefault();
+      if (event.repeat) return;
+      if (menu.hidden) open();
+      else choose(active);
+      return;
+    }
+    if (["ArrowDown", "ArrowUp", "Home", "End", "PageUp", "PageDown"].includes(key)) {
+      event.preventDefault();
+      const wasOpen = !menu.hidden;
+      if (!wasOpen) open();
+      if (key === "Home" || key === "PageUp") activate(0);
+      else if (key === "End" || key === "PageDown") activate(options.length - 1);
+      else if (wasOpen) activate(active + (key === "ArrowDown" ? 1 : -1));
+      return;
+    }
+    if (event.altKey || key.length !== 1) return;
+    event.preventDefault();
+    if (menu.hidden) open();
+    const now = performance.now();
+    const letter = comparable(key);
+    search = now - lastKey > 650 || search === letter ? letter : search + letter;
+    lastKey = now;
+    const index = options.findIndex((option) => comparable(option.textContent).startsWith(search));
+    if (index >= 0) activate(index);
+  });
+}
+
+function syncCatalogNavigation() {
+  const end = catalogGrid.scrollWidth - catalogGrid.clientWidth;
+  catalogNavigation.hidden = !catalogCarousel.matches || end <= 1;
+  catalogPrevious.setAttribute("aria-disabled", String(catalogGrid.scrollLeft <= 1));
+  catalogNext.setAttribute("aria-disabled", String(catalogGrid.scrollLeft >= end - 1));
+}
+
+function stepCatalog(direction) {
+  const end = catalogGrid.scrollWidth - catalogGrid.clientWidth;
+  const current = catalogGrid.scrollLeft;
+  const stops = Array.from(catalogGrid.children, (card) => Math.min(end, card.offsetLeft));
+  const target = direction > 0 ? stops.find((point) => point > current + 1) :
+    stops.findLast((point) => point < current - 1);
+  if (target !== undefined) {
+    catalogGrid.scrollTo({ left: target, behavior: motionAllowed() ? "smooth" : "auto" });
+  }
+}
+
+catalogPrevious.addEventListener("click", () => stepCatalog(-1));
+catalogNext.addEventListener("click", () => stepCatalog(1));
+catalogGrid.addEventListener("scroll", syncCatalogNavigation, { passive: true });
+new ResizeObserver(syncCatalogNavigation).observe(catalogGrid);
+catalogCarousel.addEventListener("change", syncCatalogNavigation);
+
+function renderCatalog(products, whatsapp, category = "") {
   const visible = products.filter((product) => !category || product.category === category);
   catalogStatus.textContent = visible.length ? `${visible.length} ${visible.length === 1 ? "item" : "itens"}` : "Nenhum item nessa categoria.";
 
@@ -312,6 +454,8 @@ function renderCatalog(products, whatsapp) {
     return article;
   });
   catalogGrid.replaceChildren(...cards);
+  catalogGrid.scrollLeft = 0;
+  syncCatalogNavigation();
 }
 
 function updateSiteSettings(settings) {
@@ -348,7 +492,7 @@ async function loadSiteContent() {
     document.querySelector("[data-catalog-empty]").hidden = true;
     catalogGrid.hidden = false;
     renderCatalog(products, settings?.whatsapp);
-    categorySelect.addEventListener("change", () => renderCatalog(products, settings?.whatsapp));
+    connectCategoryFilter((category) => renderCatalog(products, settings?.whatsapp, category));
   } catch {
     // The built-in contact information remains available when the catalog is offline.
   }
