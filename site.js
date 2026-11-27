@@ -2,13 +2,7 @@ document.documentElement.dataset.js = "true";
 
 const mobile = matchMedia("(max-width: 51rem)");
 const reducedMotion = matchMedia("(prefers-reduced-motion: reduce)");
-const motionButtons = document.querySelectorAll("[data-motion-toggle]");
-let motionPaused = false;
-try {
-  motionPaused = sessionStorage.getItem("farmaformula-motion") === "paused";
-} catch {}
-
-const motionAllowed = () => !motionPaused && !reducedMotion.matches;
+const motionAllowed = () => !reducedMotion.matches;
 
 const menuToggle = document.querySelector(".menu-toggle");
 const navigation = document.querySelector(".topnav");
@@ -156,26 +150,9 @@ async function loadBottleModel() {
 }
 
 function updateMotion() {
-  const enabled = motionAllowed();
-  document.documentElement.dataset.moving = String(enabled);
-  for (const button of motionButtons) {
-    const label = enabled ? "Pausar movimento" : "Retomar movimento";
-    button.setAttribute("aria-label", label);
-    button.title = label;
-    button.hidden = reducedMotion.matches;
-  }
+  document.documentElement.dataset.moving = String(motionAllowed());
   measureTravel();
   loadBottleModel();
-}
-
-for (const button of motionButtons) {
-  button.addEventListener("click", () => {
-    motionPaused = !motionPaused;
-    try {
-      sessionStorage.setItem("farmaformula-motion", motionPaused ? "paused" : "playing");
-    } catch {}
-    updateMotion();
-  });
 }
 
 updateMotion();
