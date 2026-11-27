@@ -38,10 +38,15 @@ const poses = [
   { yaw: 718, pitch: 17 },
   { yaw: 728, pitch: 2 },
 ];
+const rollArcs = [36, -143, 69];
+const pitchArcs = [43, -59, 54];
 let travel;
 let frame = 0;
 let model = null;
 let modelLoading = false;
+let lastPosition;
+let lastLanding;
+let lastContact;
 
 const clamp = (value, min, max) => Math.min(max, Math.max(min, value));
 const mix = (from, to, amount) => from + (to - from) * amount;
@@ -75,7 +80,13 @@ function measureTravel() {
     };
   });
 
-  travel = { top: box.top + scrollY, height, points, onMobile, stickyEnd: box.height - height };
+  const top = box.top + scrollY;
+  travel = {
+    top, height, points, onMobile,
+    end: top + points.at(-1).at + height,
+    stickyEnd: box.height - height,
+  };
+  lastPosition = undefined;
   queueFrame();
 }
 
@@ -87,50 +98,62 @@ function drawProduct(timestamp) {
   const last = points.at(-1);
   if (position > last.at + height) return;
 
-  const next = points.slice(1).findIndex((point) => position < point.at);
-  const index = next === -1 ? points.length - 2 : next;
+  const idle = onMobile ? 0 : clamp(1 - position / 170, 0, 1);
+  if (!idle && position === lastPosition) return;
+  lastPosition = position;
+
+  const finalStep = points.length - 2;
+  let index = 0;
+  while (index < finalStep && position >= points[index + 1].at) index += 1;
   const from = points[index];
   const to = points[index + 1];
   const progress = clamp((position - from.at) / (to.at - from.at), 0, 1);
   const ease = progress * progress * (3 - 2 * progress);
-  const arc = Math.sin(progress * Math.PI);
-  const direction = Math.sign(to.x - from.x);
+  const arc = progress > 0 && progress < 1 ? Math.sin(progress * Math.PI) : 0;
   const initialFall = index === 0 ? .13 : .15;
-  const idle = clamp(1 - position / 170, 0, 1);
-  const floating = Math.sin(timestamp / 1120) * idle;
-  const fall = arc * height * (onMobile ? .09 : initialFall) - floating * (onMobile ? 4 : 8);
-  const tumble = arc * (onMobile ? 19 : index === 1 ? 74 : 36) * direction;
+  const floating = idle ? Math.sin(timestamp / 1120) * idle : 0;
+  const fall = arc * height * (onMobile ? .09 : initialFall) - floating * 8;
   const fromTop = Math.min(0, stickyEnd - position);
   const bottleY = position >= last.at ? last.pageY - position : mix(from.y, to.y, ease) + fall;
-  const landing = index === points.length - 2 ? ease : 0;
-  const contact = index === points.length - 2 ? clamp((progress - .78) / .22, 0, 1) : 0;
+  const angle = mix(from.angle, to.angle, ease);
+  const landing = index === finalStep ? ease : 0;
+  const contact = index === finalStep ? clamp((progress - .78) / .22, 0, 1) : 0;
 
   product.style.setProperty("--x", `${mix(from.x, to.x, ease).toFixed(2)}px`);
   product.style.setProperty("--y", `${(bottleY - fromTop).toFixed(2)}px`);
-  product.style.setProperty("--tilt", `${(mix(from.angle, to.angle, ease) + tumble).toFixed(2)}deg`);
-  product.style.setProperty("--yaw", `${(arc * direction * (onMobile ? 29 : 52)).toFixed(2)}deg`);
-  product.style.setProperty("--scale", (mix(from.scale, to.scale, ease) + arc * (index === points.length - 2 ? 0 : .06)).toFixed(3));
-  product.style.setProperty("--shadow-opacity", (1 - landing).toFixed(3));
-  product.style.setProperty("--shadow-distance", `${mix(22, 2, landing).toFixed(2)}px`);
-  product.style.setProperty("--shadow-blur", `${mix(22, 3, landing).toFixed(2)}px`);
-  handoff.style.setProperty("--contact", (contact * contact).toFixed(3));
+  product.style.setProperty("--scale", (mix(from.scale, to.scale, ease) + arc * (index === finalStep ? 0 : .06)).toFixed(3));
+  if (landing !== lastLanding) {
+    product.style.setProperty("--shadow-opacity", (1 - landing).toFixed(3));
+    product.style.setProperty("--shadow-distance", `${mix(22, 2, landing).toFixed(2)}px`);
+    product.style.setProperty("--shadow-blur", `${mix(22, 3, landing).toFixed(2)}px`);
+    lastLanding = landing;
+  }
+  if (contact !== lastContact) {
+    handoff.style.setProperty("--contact", (contact * contact).toFixed(3));
+    lastContact = contact;
+  }
 
   if (model) {
     const startPose = poses[index];
     const endPose = poses[index + 1];
-    const roll = [36, -143, 69][index] * arc;
-    const pitch = [43, -59, 54][index] * arc;
     model.draw({
-      angle: mix(from.angle, to.angle, ease) + roll * (onMobile ? .82 : 1),
-      yaw: mix(startPose.yaw, endPose.yaw, ease) + (index === 2 ? 42 * arc : 0) + floating * 7,
-      pitch: mix(startPose.pitch, endPose.pitch, ease) + pitch + Math.cos(timestamp / 1530) * idle * 4,
+      angle: angle + rollArcs[index] * arc * (onMobile ? .82 : 1),
+      yaw: mix(startPose.yaw, endPose.yaw, ease) + (index === finalStep ? 42 * arc : 0) + floating * 7,
+      pitch: mix(startPose.pitch, endPose.pitch, ease) + pitchArcs[index] * arc + (idle ? Math.cos(timestamp / 1530) * idle * 4 : 0),
     });
+  } else {
+    const direction = Math.sign(to.x - from.x);
+    const tumble = arc * (onMobile ? 19 : index === 1 ? 74 : 36) * direction;
+    product.style.setProperty("--tilt", `${(angle + tumble).toFixed(2)}deg`);
+    product.style.setProperty("--yaw", `${(arc * direction * (onMobile ? 29 : 52)).toFixed(2)}deg`);
   }
-  if (idle && !document.hidden) queueFrame();
+  if (idle) queueFrame();
 }
 
 function queueFrame() {
-  if (!frame) frame = requestAnimationFrame(drawProduct);
+  if (!frame && travel && !document.hidden && scrollY <= travel.end) {
+    frame = requestAnimationFrame(drawProduct);
+  }
 }
 
 async function loadBottleModel() {
@@ -139,21 +162,26 @@ async function loadBottleModel() {
   try {
     const logo = product.querySelector(".product-print img");
     const [{ createBottleScene }] = await Promise.all([import("./product-3d.js"), logo.decode()]);
-    const renderer = createBottleScene(canvas, logo);
-    if (!renderer) return;
+    const compact = mobile.matches || matchMedia("(pointer: coarse)").matches;
+    const renderer = createBottleScene(canvas, logo, { compact });
 
     const resize = () => {
       renderer.resize(canvas.clientWidth, canvas.clientHeight);
+      lastPosition = undefined;
       queueFrame();
     };
     model = renderer;
     resize();
-    new ResizeObserver(resize).observe(canvas);
+    const resizeObserver = new ResizeObserver(resize);
+    resizeObserver.observe(canvas);
     product.dataset.renderer = "webgl";
     canvas.addEventListener("webglcontextlost", () => {
+      resizeObserver.disconnect();
       delete product.dataset.renderer;
       model = null;
-    });
+      lastPosition = undefined;
+      queueFrame();
+    }, { once: true });
   } catch {
     // Browsers without WebGL retain the lightweight product image.
   } finally {

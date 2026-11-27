@@ -7,17 +7,28 @@ import { fileURLToPath } from 'node:url';
 import { createAdminAuth } from './server/authorization.mjs';
 import { assetPath, defaults, mediaPath, normalizeSnapshot, openContentStore } from './server/content.mjs';
 import { openGitHubStore } from './server/github-storage.mjs';
+import { openGitHubGitStore } from './server/github-git-storage.mjs';
 import { contentType, HttpError, json, readBody, readJson } from './server/http.mjs';
 import { imageFormats, maximumImageBytes, optimizeImage, storeImage } from './server/images.mjs';
 
 const root = fileURLToPath(new URL('./', import.meta.url));
+const publicOrigin = 'https://farmaformula-tiangua.onrender.com';
+const sharingPath = '/compartilhar';
+const currentCover = '/assets/capa-compartilhamento-a0a39890.jpg';
+const priorCover = '/assets/capa-compartilhamento.jpg';
 const onRender = process.env.RENDER === 'true';
 const secure = onRender || process.env.NODE_ENV === 'production';
-const { GITHUB_DATA_REPOSITORY: repository, GITHUB_DATA_TOKEN: repositoryToken } = process.env;
+const {
+  GITHUB_DATA_REPOSITORY: repository,
+  GITHUB_DATA_TOKEN: repositoryToken,
+  GITHUB_DATA_SSH_KEY_B64: repositoryKey,
+} = process.env;
 let store = null;
 
 if (repository && repositoryToken) {
   store = openGitHubStore(repository, repositoryToken);
+} else if (repository && repositoryKey) {
+  store = openGitHubGitStore(repository, repositoryKey);
 } else if (!onRender) {
   const dataDirectory = process.env.DATA_DIR ? resolve(process.env.DATA_DIR) : join(root, '.local-data');
   const mediaDirectory = join(dataDirectory, 'media');
@@ -199,7 +210,36 @@ async function serveFile(request, response, file, cache) {
   await pipeline(createReadStream(file), response);
 }
 
+async function shareHomepage(request, response) {
+  const shareUrl = publicOrigin + sharingPath;
+  const page = await readFile(join(root, 'index.html'), 'utf8');
+  const html = page
+    .replace('rel="canonical" href="' + publicOrigin + '/"', 'rel="canonical" href="' + shareUrl + '"')
+    .replace('property="og:url" content="' + publicOrigin + '/"', 'property="og:url" content="' + shareUrl + '"');
+
+  response.writeHead(200, {
+    'Content-Type': 'text/html; charset=utf-8',
+    'Content-Length': Buffer.byteLength(html),
+    'Cache-Control': 'no-cache',
+  }).end(request.method === 'HEAD' ? undefined : html);
+}
+
 async function route(request, response, url) {
+  if (url === sharingPath) {
+    requireMethods(request, response, ['GET', 'HEAD']);
+    return shareHomepage(request, response);
+  }
+  if (url === sharingPath + '/') {
+    requireMethods(request, response, ['GET', 'HEAD']);
+    response.writeHead(308, { Location: sharingPath }).end();
+    return;
+  }
+  if (url === currentCover || url === priorCover) {
+    requireMethods(request, response, ['GET', 'HEAD']);
+    response.setHeader('Cross-Origin-Resource-Policy', 'cross-origin');
+    const cache = url === currentCover ? 'public, max-age=31536000, immutable' : 'public, max-age=300';
+    return serveFile(request, response, join(root, currentCover.slice(1)), cache);
+  }
   if (url === '/healthz') {
     requireMethods(request, response, ['GET', 'HEAD']);
     json(response, 200, { status: 'ok' });

@@ -369,6 +369,9 @@ html[data-moving="true"] [data-entered] .stage-art::before { animation: light-ar
   .product-caption { position: absolute; bottom: calc(var(--hero-height) * .241); left: 0; right: 0; font-size: .75rem; pointer-events: none; }
   .hero-stop, .product { top: 56.2%; }
   .product-print { gap: .1rem; }
+  .product-canvas, .product-image { filter: none; }
+  .product-shadow { filter: blur(6px); opacity: calc(var(--shadow-opacity, 1) * .65); }
+  .orbit, .portrait-rail { will-change: transform; }
   .orbit { top: 56.2%; }
   .orbit-main { width: min(35rem, 95vw); aspect-ratio: 2.25; }
   .orbit-slant { width: min(38rem, 104vw); aspect-ratio: 2.55; }

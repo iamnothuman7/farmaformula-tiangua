@@ -10,6 +10,7 @@ import {
   MathUtils,
   Mesh,
   MeshPhysicalMaterial,
+  MeshStandardMaterial,
   NeutralToneMapping,
   OrthographicCamera,
   Scene,
@@ -21,14 +22,14 @@ import {
 const fullTurn = Math.PI * 2;
 const labelRadius = 0.801;
 
-function lathe(profile, material) {
+function lathe(profile, material, segments) {
   const points = profile.map(([radius, height]) => new Vector2(radius, height));
-  return new Mesh(new LatheGeometry(points, 128), material);
+  return new Mesh(new LatheGeometry(points, segments), material);
 }
 
-function makeGrip(material) {
-  const ridgeCount = 76;
-  const segments = ridgeCount * 6;
+function makeGrip(material, compact) {
+  const ridgeCount = compact ? 64 : 76;
+  const segments = ridgeCount * (compact ? 4 : 6);
   const rings = [
     [0.972, 0.638, 0],
     [0.994, 0.649, 0.003],
@@ -66,10 +67,13 @@ function makeGrip(material) {
   return new Mesh(geometry, material);
 }
 
-function makeLabel(logoImage) {
+function makeLabel(logoImage, compact) {
+  const width = 2048;
+  const height = 720;
+  const pixelScale = compact ? 0.5 : 1;
   const canvas = document.createElement('canvas');
-  canvas.width = 2048;
-  canvas.height = 720;
+  canvas.width = width * pixelScale;
+  canvas.height = height * pixelScale;
   const context = canvas.getContext('2d');
   context.fillStyle = '#f1eee3';
   context.fillRect(0, 0, canvas.width, canvas.height);
@@ -84,6 +88,7 @@ function makeLabel(logoImage) {
     paper.data[index + 2] += shift;
   }
   context.putImageData(paper, 0, 0);
+  context.scale(pixelScale, pixelScale);
 
   context.fillStyle = '#c3cbb5';
   context.beginPath();
@@ -122,9 +127,9 @@ function makeLabel(logoImage) {
   context.fill();
 
   context.fillStyle = '#30523a';
-  context.fillRect(0, 661, canvas.width, 5);
+  context.fillRect(0, 661, width, 5);
   context.fillStyle = '#e9e9da';
-  context.fillRect(0, 666, canvas.width, 54);
+  context.fillRect(0, 666, width, 54);
 
   const logoWidth = 438;
   const logoHeight = logoWidth * logoImage.naturalHeight / logoImage.naturalWidth;
@@ -136,7 +141,7 @@ function makeLabel(logoImage) {
   context.fillText('FÓRMULA PERSONALIZADA', 1024, 508);
 
   // Keep the back panel centered over the texture seam.
-  for (const center of [0, canvas.width]) {
+  for (const center of [0, width]) {
     context.strokeStyle = '#84957d';
     context.lineWidth = 2;
     context.strokeRect(center - 173, 162, 346, 356);
@@ -161,10 +166,16 @@ function makeLabel(logoImage) {
   return texture;
 }
 
-export function createBottleScene(canvas, logoImage) {
-  const renderer = new WebGLRenderer({ canvas, alpha: true, antialias: true });
+export function createBottleScene(canvas, logoImage, { compact = false } = {}) {
+  const renderer = new WebGLRenderer({
+    canvas,
+    alpha: true,
+    antialias: !compact,
+    powerPreference: 'high-performance',
+    precision: compact ? 'mediump' : 'highp',
+  });
   renderer.setClearColor(0, 0);
-  renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+  renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, compact ? 1.2 : 2));
   renderer.outputColorSpace = SRGBColorSpace;
   renderer.toneMapping = NeutralToneMapping;
   renderer.toneMappingExposure = 0.98;
@@ -188,17 +199,17 @@ export function createBottleScene(canvas, logoImage) {
   roll.add(tilt);
   tilt.add(bottle);
 
-  const plastic = new MeshPhysicalMaterial({
+  const segments = compact ? 72 : 128;
+  const Material = compact ? MeshStandardMaterial : MeshPhysicalMaterial;
+  const plastic = new Material({
     color: '#eae6df',
-    roughness: 0.36,
-    clearcoat: 0.24,
-    clearcoatRoughness: 0.42,
+    roughness: compact ? 0.34 : 0.36,
+    ...(!compact && { clearcoat: 0.24, clearcoatRoughness: 0.42 }),
   });
-  const capPlastic = new MeshPhysicalMaterial({
+  const capPlastic = new Material({
     color: '#f3f0e7',
-    roughness: 0.37,
-    clearcoat: 0.19,
-    clearcoatRoughness: 0.33,
+    roughness: compact ? 0.35 : 0.37,
+    ...(!compact && { clearcoat: 0.19, clearcoatRoughness: 0.33 }),
   });
 
   bottle.add(lathe([
@@ -209,37 +220,50 @@ export function createBottleScene(canvas, logoImage) {
     [0.702, 0.811], [0.652, 0.852], [0.603, 0.882], [0.57, 0.909],
     [0.555, 0.937], [0.551, 0.964], [0.551, 1.051], [0.547, 1.077],
     [0.535, 1.094], [0.505, 1.098], [0, 1.098],
-  ], plastic));
+  ], plastic, segments));
 
   bottle.add(lathe([
     [0.548, 0.953], [0.62, 0.953], [0.644, 0.956], [0.66, 0.967],
     [0.667, 0.977], [0.667, 0.996], [0.662, 1.013], [0.647, 1.023],
     [0.636, 1.024],
-  ], capPlastic));
-  bottle.add(makeGrip(capPlastic));
+  ], capPlastic, segments));
+  bottle.add(makeGrip(capPlastic, compact));
   bottle.add(lathe([
     [0.639, 1.468], [0.646, 1.484], [0.645, 1.5], [0.632, 1.518],
     [0.609, 1.531], [0.581, 1.535], [0.547, 1.535], [0.533, 1.533],
     [0.527, 1.528], [0.513, 1.527], [0.504, 1.53], [0.494, 1.532],
     [0.408, 1.535], [0.245, 1.538], [0, 1.538],
-  ], capPlastic));
+  ], capPlastic, segments));
 
-  const label = makeLabel(logoImage);
-  label.anisotropy = Math.min(renderer.capabilities.getMaxAnisotropy(), 8);
-  const labelMaterial = new MeshPhysicalMaterial({
+  const label = makeLabel(logoImage, compact);
+  label.anisotropy = Math.min(renderer.capabilities.getMaxAnisotropy(), compact ? 2 : 8);
+  const labelMaterial = new Material({
     map: label,
     roughness: 0.86,
-    clearcoat: 0.025,
+    ...(!compact && { clearcoat: 0.025 }),
   });
   const labelMesh = new Mesh(
-    new CylinderGeometry(labelRadius, labelRadius, 1.847, 128, 1, true, -Math.PI),
+    new CylinderGeometry(labelRadius, labelRadius, 1.847, segments, 1, true, -Math.PI),
     labelMaterial,
   );
   labelMesh.position.y = -0.3545;
   bottle.add(labelMesh);
 
+  let widthPx = 0;
+  let heightPx = 0;
+  let lastAngle = Infinity;
+  let lastYaw = Infinity;
+  let lastPitch = Infinity;
+  const minimumChange = compact ? 0.12 : 0.025;
+
   return {
     draw({ angle = 0, yaw = 0, pitch = 0 } = {}) {
+      if (Math.abs(lastAngle - angle) < minimumChange &&
+          Math.abs(lastYaw - yaw) < minimumChange &&
+          Math.abs(lastPitch - pitch) < minimumChange) return;
+      lastAngle = angle;
+      lastYaw = yaw;
+      lastPitch = pitch;
       roll.rotation.z = -MathUtils.degToRad(angle);
       tilt.rotation.x = MathUtils.degToRad(pitch);
       bottle.rotation.y = MathUtils.degToRad(yaw);
@@ -247,7 +271,10 @@ export function createBottleScene(canvas, logoImage) {
     },
 
     resize(width, height) {
-      if (width <= 0 || height <= 0) return;
+      if (width <= 0 || height <= 0 || (width === widthPx && height === heightPx)) return;
+      widthPx = width;
+      heightPx = height;
+      lastAngle = Infinity;
       const aspect = width / height;
       const halfSize = 1.775;
       camera.left = -halfSize * Math.max(1, aspect);
