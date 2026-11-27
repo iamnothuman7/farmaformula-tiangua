@@ -34,11 +34,14 @@ document.addEventListener("keydown", (event) => {
 const journey = document.querySelector("[data-journey]");
 const product = document.querySelector("[data-product]");
 const canvas = product.querySelector(".product-canvas");
+const stage = journey.querySelector(".product-stage");
+const productImage = product.querySelector(".product-image");
 const handoff = document.querySelector(".handoff");
 const stops = Array.from(journey.querySelectorAll("[data-product-stop]"));
 const sequenceView = product.querySelector(".product-sequence");
 let travel;
 let frame = 0;
+let measureFrame = 0;
 let model = null;
 let sequence = null;
 let modelLoading = false;
@@ -49,16 +52,17 @@ let lastContact;
 const clamp = (value, min, max) => Math.min(max, Math.max(min, value));
 const mix = (from, to, amount) => from + (to - from) * amount;
 
+if (compactRenderer) journey.dataset.compact = "";
+
 function measureTravel() {
-  journey.dataset.motion = String(motionAllowed());
   if (!motionAllowed()) {
     travel = null;
     return;
   }
 
   const box = journey.getBoundingClientRect();
-  const height = journey.querySelector(".product-stage").offsetHeight;
-  const bottleHeight = product.querySelector(".product-image").offsetHeight;
+  const height = stage.offsetHeight;
+  const bottleHeight = productImage.offsetHeight;
   const onMobile = mobile.matches;
   const points = stops.map((stop, index) => {
     const location = stop.getBoundingClientRect();
@@ -81,6 +85,7 @@ function measureTravel() {
   const top = box.top + scrollY;
   travel = {
     top, height, points, onMobile,
+    viewportWidth: innerWidth,
     end: top + points.at(-1).at + height,
     stickyEnd: box.height - height,
   };
@@ -88,13 +93,22 @@ function measureTravel() {
   queueFrame();
 }
 
+function queueMeasure() {
+  if (measureFrame) return;
+  measureFrame = requestAnimationFrame(() => {
+    measureFrame = 0;
+    measureTravel();
+  });
+}
+
 function drawProduct(timestamp) {
   frame = 0;
   if (!travel) return;
   const { top, height, points, onMobile, stickyEnd } = travel;
-  const position = Math.max(0, scrollY - top);
+  const offset = Math.max(0, scrollY - top);
   const last = points.at(-1);
-  if (position > last.at + height) return;
+  if (offset > last.at + height) return;
+  const position = compactRenderer ? Math.min(offset, last.at) : offset;
 
   const idle = compactRenderer || onMobile || sequence ? 0 : clamp(1 - position / 170, 0, 1);
   if (!idle && position === lastPosition) return;
@@ -117,13 +131,16 @@ function drawProduct(timestamp) {
   const landing = index === finalStep ? ease : 0;
   const contact = index === finalStep ? clamp((progress - .78) / .22, 0, 1) : 0;
 
-  product.style.setProperty("--x", `${mix(from.x, to.x, ease).toFixed(2)}px`);
-  product.style.setProperty("--y", `${(bottleY - fromTop).toFixed(2)}px`);
-  product.style.setProperty("--scale", (mix(from.scale, to.scale, ease) + arc * (index === finalStep ? 0 : .06)).toFixed(3));
+  const x = mix(from.x, to.x, ease).toFixed(2);
+  const y = (bottleY + (compactRenderer ? position : -fromTop)).toFixed(2);
+  const scale = (mix(from.scale, to.scale, ease) + arc * (index === finalStep ? 0 : .06)).toFixed(4);
+  product.style.transform = `translate3d(${x}px, ${y}px, 0) translate(-50%, -50%) scale(${scale})`;
   if (landing !== lastLanding) {
     product.style.setProperty("--shadow-opacity", (1 - landing).toFixed(3));
-    product.style.setProperty("--shadow-distance", `${mix(22, 2, landing).toFixed(2)}px`);
-    product.style.setProperty("--shadow-blur", `${mix(22, 3, landing).toFixed(2)}px`);
+    if (!compactRenderer) {
+      product.style.setProperty("--shadow-distance", `${mix(22, 2, landing).toFixed(2)}px`);
+      product.style.setProperty("--shadow-blur", `${mix(22, 3, landing).toFixed(2)}px`);
+    }
     lastLanding = landing;
   }
   if (contact !== lastContact) {
@@ -131,8 +148,7 @@ function drawProduct(timestamp) {
     lastContact = contact;
   }
 
-  if (sequence) {
-    sequence.draw(index, progress);
+  if (sequence?.draw(index, progress)) {
     if (product.dataset.renderer !== "sequence") product.dataset.renderer = "sequence";
   } else if (model) {
     const pose = bottlePose(index, progress, onMobile);
@@ -140,6 +156,7 @@ function drawProduct(timestamp) {
     if (idle) pose.pitch += Math.cos(timestamp / 1530) * idle * 4;
     model.draw(pose);
   } else {
+    if (product.dataset.renderer === "sequence") delete product.dataset.renderer;
     const direction = Math.sign(to.x - from.x);
     const tumble = arc * (onMobile ? 19 : index === 1 ? 74 : 36) * direction;
     product.style.setProperty("--tilt", `${(angle + tumble).toFixed(2)}deg`);
@@ -156,9 +173,12 @@ function queueFrame() {
 
 async function useProductSequence() {
   const { createProductSequence } = await import("./product-sequence.js");
-  sequence = await createProductSequence(sequenceView);
-  lastPosition = undefined;
-  queueFrame();
+  const refresh = () => {
+    lastPosition = undefined;
+    queueFrame();
+  };
+  sequence = createProductSequence(sequenceView, refresh);
+  refresh();
 }
 
 async function loadBottleModel() {
@@ -200,19 +220,28 @@ async function loadBottleModel() {
 }
 
 function updateMotion() {
-  document.documentElement.dataset.moving = String(motionAllowed());
+  const moving = motionAllowed();
+  document.documentElement.dataset.moving = String(moving);
+  journey.dataset.motion = String(moving);
+  if (!moving) product.style.removeProperty("transform");
   measureTravel();
   loadBottleModel();
 }
 
 updateMotion();
 addEventListener("scroll", queueFrame, { passive: true });
-addEventListener("resize", measureTravel, { passive: true });
+addEventListener("resize", () => {
+  // Compact layouts use stable viewport units. Address-bar movement alone
+  // cannot change their geometry or interrupt the current scroll frame.
+  if (!compactRenderer || innerWidth !== travel?.viewportWidth) queueMeasure();
+}, { passive: true });
 reducedMotion.addEventListener("change", updateMotion);
 document.addEventListener("visibilitychange", queueFrame);
-document.fonts.ready.then(measureTravel);
-new ResizeObserver(measureTravel).observe(journey);
-new ResizeObserver(measureTravel).observe(handoff);
+document.fonts.ready.then(queueMeasure);
+const travelObserver = new ResizeObserver(queueMeasure);
+travelObserver.observe(journey);
+travelObserver.observe(handoff);
+travelObserver.observe(stage);
 
 const revealObserver = new IntersectionObserver((entries, observer) => {
   for (const entry of entries) {
