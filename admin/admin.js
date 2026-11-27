@@ -8,6 +8,7 @@ const categories = {
 };
 const statuses = {
   draft: 'Rascunho',
+  preview: 'Teste no site',
   published: 'Publicado',
   archived: 'Arquivado',
 };
@@ -89,12 +90,14 @@ function setBusy(value) {
     button.disabled = value || conflicted;
   }
   byId('publish-product').disabled = value || conflicted || !canPublish();
+  byId('publish-preview').disabled = value || conflicted || !canPublishPreview();
 }
 
 function closePreview() {
   preview = null;
   byId('product-preview').hidden = true;
   byId('publish-product').disabled = true;
+  byId('publish-preview').disabled = true;
 }
 
 function closeEditor() {
@@ -325,9 +328,9 @@ function updateEditor(message = '') {
   byId('editor-title').textContent = editing.id ? 'Editar produto' : 'Novo produto';
   byId('editor-state').textContent = editing.id ? statuses[editing.status] : '';
   byId('save-draft').hidden = editing.status === 'published';
-  byId('save-draft').textContent = editing.status === 'archived' ? 'Reabrir como rascunho' : 'Salvar rascunho';
+  byId('save-draft').textContent = { archived: 'Reabrir como rascunho', preview: 'Retirar do site e salvar rascunho' }[editing.status] ?? 'Salvar rascunho';
   byId('archive-product').hidden = !editing.id || editing.status === 'archived';
-  byId('delete-product').hidden = !editing.id || editing.status === 'published';
+  byId('delete-product').hidden = !editing.id || isPublic(editing);
   updateImage();
   report('editor-feedback', message);
 }
@@ -368,6 +371,14 @@ function canPublish() {
   return Boolean(preview && preview.id && preview.name && preview.brand && preview.description && preview.verification);
 }
 
+function isPublic(product) {
+  return product.status === 'published' || product.status === 'preview';
+}
+
+function canPublishPreview() {
+  return Boolean(preview?.id && preview.name && safeImage(preview.image) && preview.status !== 'published');
+}
+
 function openPreview() {
   if (busy || conflicted || !editing) return;
   preview = readProduct();
@@ -388,6 +399,7 @@ function openPreview() {
   else order.removeAttribute('href');
   const needsReview = {
     draft: 'Esta ação coloca o produto no catálogo público.',
+    preview: 'A arte está no catálogo com a indicação de teste.',
     published: 'Esta ação atualiza o produto no catálogo público.',
     archived: 'Esta ação volta a exibir o produto no catálogo público.',
   };
@@ -396,6 +408,10 @@ function openPreview() {
   const publish = byId('publish-product');
   publish.textContent = preview.status === 'published' ? 'Publicar alterações' : 'Publicar produto';
   publish.disabled = !canPublish();
+  const publishPreview = byId('publish-preview');
+  publishPreview.hidden = preview.status === 'published';
+  publishPreview.disabled = !canPublishPreview();
+  publishPreview.textContent = preview.status === 'preview' ? 'Atualizar teste no site' : 'Exibir como teste';
   byId('product-preview').hidden = false;
   byId('preview-title').focus();
 }
@@ -491,16 +507,21 @@ byId('publish-product').addEventListener('click', async () => {
   await storeProduct({ ...preview, status: 'published' }, message);
 });
 
+byId('publish-preview').addEventListener('click', async () => {
+  if (busy || conflicted || !canPublishPreview()) return;
+  await storeProduct({ ...preview, status: 'preview' }, 'Arte exibida como teste no catálogo público.');
+});
+
 byId('archive-product').addEventListener('click', async () => {
   if (busy || conflicted || !editing?.id) return;
-  const question = editing.status === 'published' ? 'Arquivar este produto e removê-lo do catálogo público?' : 'Arquivar este produto?';
+  const question = isPublic(editing) ? 'Arquivar este produto e removê-lo do catálogo público?' : 'Arquivar este produto?';
   if (!discardEditorChanges() || !window.confirm(question)) return;
   const saved = content.products.find((product) => product.id === editing.id);
   await storeProduct({ ...saved, status: 'archived' }, 'Produto arquivado.');
 });
 
 byId('delete-product').addEventListener('click', async () => {
-  if (busy || conflicted || !editing?.id || editing.status === 'published') return;
+  if (busy || conflicted || !editing?.id || isPublic(editing)) return;
   if (!window.confirm('Excluir este produto definitivamente do painel?')) return;
   const nextProducts = content.products.filter((product) => product.id !== editing.id);
   const success = await saveContent({ ...content, products: nextProducts }, 'editor-feedback', 'Produto excluído.');

@@ -5,7 +5,7 @@ import { extname, join, resolve } from 'node:path';
 import { pipeline } from 'node:stream/promises';
 import { fileURLToPath } from 'node:url';
 import { createAdminAuth } from './server/authorization.mjs';
-import { assetPath, defaults, mediaPath, normalizeSnapshot, openContentStore } from './server/content.mjs';
+import { assetPath, defaults, isPublicProduct, mediaPath, normalizeSnapshot, openContentStore } from './server/content.mjs';
 import { openGitHubStore } from './server/github-storage.mjs';
 import { openGitHubGitStore } from './server/github-git-storage.mjs';
 import { contentType, HttpError, json, readBody, readJson } from './server/http.mjs';
@@ -117,7 +117,7 @@ async function publicContent() {
   return {
     settings,
     products: products
-      .filter((product) => product.status === 'published')
+      .filter(isPublicProduct)
       .map(({ id, name, brand, category, size, description, image, status }) =>
         ({ id, name, brand, category, size, description, image, status })),
   };
@@ -277,11 +277,11 @@ async function route(request, response, url) {
   if (store && mediaPath.test(url)) {
     requireMethods(request, response, ['GET', 'HEAD']);
     const { products } = await store.read();
-    const published = products.some((product) => product.status === 'published' && product.image === url);
-    if (!published && !auth.session(request)) throw new HttpError(404, 'Página ou arquivo não encontrado.');
-    const cache = published ? 'public, no-cache' : 'no-store';
+    const visible = products.some((product) => isPublicProduct(product) && product.image === url);
+    if (!visible && !auth.session(request)) throw new HttpError(404, 'Página ou arquivo não encontrado.');
+    const cache = visible ? 'public, no-cache' : 'no-store';
     const etag = `"${url.slice('/media/'.length)}"`;
-    if (published && request.headers['if-none-match'] === etag) {
+    if (visible && request.headers['if-none-match'] === etag) {
       response.writeHead(304, { 'Cache-Control': cache, ETag: etag }).end();
       return;
     }

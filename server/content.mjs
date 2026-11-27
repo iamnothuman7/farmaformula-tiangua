@@ -16,10 +16,14 @@ const assetImagePath = /^\/assets\/(?:[a-zA-Z0-9_-]+\/)*[a-zA-Z0-9_.-]+\.(?:jpe?
 export const mediaPath = /^\/media\/[0-9a-f]{64}\.(?:webp|jpg|png)$/;
 
 const categories = new Set(['cosmeticos', 'higiene', 'perfumaria']);
-const statuses = new Set(['draft', 'published', 'archived']);
+const statuses = new Set(['draft', 'preview', 'published', 'archived']);
 const idPattern = /^[-a-z0-9]{1,80}$/;
 const controlCharacters = /[\u0000-\u0008\u000b\u000c\u000e-\u001f\u007f]/u;
 const maximumProducts = 160;
+
+export function isPublicProduct({ status }) {
+  return status === 'published' || status === 'preview';
+}
 
 function field(value, label, limit) {
   if (typeof value !== 'string' || value.length > limit || controlCharacters.test(value)) {
@@ -78,6 +82,9 @@ function normalizeProduct(product, index, ids, root) {
   if (normalized.status === 'published' &&
     (!normalized.name || !normalized.brand || !normalized.description || !normalized.verification)) {
     throw new HttpError(400, `${label} precisa de nome, marca, descrição e verificação antes de ser publicado.`);
+  }
+  if (normalized.status === 'preview' && (!normalized.name || !normalized.image)) {
+    throw new HttpError(400, `${label} precisa de nome e imagem para aparecer como teste.`);
   }
   return normalized;
 }

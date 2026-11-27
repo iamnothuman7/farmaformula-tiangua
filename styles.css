@@ -256,6 +256,7 @@ h2 em { display: inline-block; color: var(--green); font: italic 400 1.17em/.85 
 .catalog-card-image { position: relative; overflow: hidden; background: #e6eddd; aspect-ratio: 1; display: grid; place-items: center; }
 .catalog-card-image img:not([data-placeholder]) { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; }
 .catalog-card-image img[data-placeholder] { width: 4rem; height: auto; opacity: .55; }
+.catalog-card-preview { position: absolute; top: .75rem; left: .75rem; border-radius: 99rem; background: #eef3e4; color: #25442f; padding: .3rem .65rem; font-size: .75rem; font-weight: 800; }
 .catalog-card-body { display: flex; flex: 1; flex-direction: column; padding: 1.2rem; }
 .catalog-card-order { width: 100%; margin-top: auto; }
 .catalog-card-meta { color: #3e6643; font-size: .875rem; font-weight: 800; }

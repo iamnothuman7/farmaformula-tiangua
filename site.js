@@ -252,6 +252,12 @@ function renderCatalog(products, whatsapp) {
     image.loading = "lazy";
     image.decoding = "async";
     picture.append(image);
+    if (item.status === "preview") {
+      const badge = document.createElement("span");
+      badge.className = "catalog-card-preview";
+      badge.textContent = "Arte de teste";
+      picture.append(badge);
+    }
 
     const body = document.createElement("div");
     body.className = "catalog-card-body";

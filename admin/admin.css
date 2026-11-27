@@ -222,6 +222,7 @@ input::file-selector-button { margin-right: 8px; padding: 6px 8px; border: 0; bo
 .row-actions .button { padding-inline: 8px; }
 .status { padding: 3px 6px; border-radius: 5px; color: #464a34; background: #f2f1dd; font-size: .7rem; font-weight: 800; white-space: nowrap; }
 .status.published { color: #254b31; background: #e2efda; }
+.status.preview { color: #564617; background: #f7eac5; }
 .status.archived { color: #48514b; background: #ebeeea; }
 
 .form-fields { min-width: 0; display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 15px; margin: 0; padding: 0; border: 0; }
