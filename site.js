@@ -54,28 +54,33 @@ function measureTravel() {
 
   const box = journey.getBoundingClientRect();
   const height = journey.querySelector(".product-stage").offsetHeight;
+  const bottleHeight = product.querySelector(".product-image").offsetHeight;
   const onMobile = mobile.matches;
   const points = stops.map((stop, index) => {
     const location = stop.getBoundingClientRect();
     const settings = stop.dataset;
+    const scale = Number(onMobile ? settings.mobileScale : settings.scale);
+    const padding = stop.hasAttribute("data-palm") ? bottleHeight * scale * .48 : 0;
+    const pageY = location.top - box.top - padding;
     const y = index === 0 ? location.top - box.top : height * Number(onMobile ? settings.mobileScreenY : settings.screenY);
     return {
-      at: index === 0 ? 0 : Math.max(1, location.top - box.top - y),
+      at: index === 0 ? 0 : Math.max(1, pageY - y),
       x: location.left - box.left,
       y,
+      pageY,
       angle: Number(onMobile ? settings.mobileRotation : settings.rotation),
-      scale: Number(onMobile ? settings.mobileScale : settings.scale),
+      scale,
     };
   });
 
-  travel = { top: box.top + scrollY, height, points, onMobile };
+  travel = { top: box.top + scrollY, height, points, onMobile, stickyEnd: box.height - height };
   queueFrame();
 }
 
 function drawProduct(timestamp) {
   frame = 0;
   if (!travel) return;
-  const { top, height, points, onMobile } = travel;
+  const { top, height, points, onMobile, stickyEnd } = travel;
   const position = Math.max(0, scrollY - top);
   const last = points.at(-1);
   if (position > last.at + height) return;
@@ -93,17 +98,17 @@ function drawProduct(timestamp) {
   const floating = Math.sin(timestamp / 1120) * idle;
   const fall = arc * height * (onMobile ? .09 : initialFall) - floating * (onMobile ? 4 : 8);
   const tumble = arc * (onMobile ? 19 : index === 1 ? 74 : 36) * direction;
-  const afterLanding = clamp((position - last.at) / (height * .37), 0, 1);
-  const visibility = 1 - afterLanding ** 3;
+  const fromTop = Math.min(0, stickyEnd - position);
+  const bottleY = position >= last.at ? last.pageY - position : mix(from.y, to.y, ease) + fall;
 
   product.style.setProperty("--x", `${mix(from.x, to.x, ease).toFixed(2)}px`);
-  product.style.setProperty("--y", `${(mix(from.y, to.y, ease) + fall + afterLanding * height * .12).toFixed(2)}px`);
+  product.style.setProperty("--y", `${(bottleY - fromTop).toFixed(2)}px`);
   product.style.setProperty("--tilt", `${(mix(from.angle, to.angle, ease) + tumble).toFixed(2)}deg`);
   product.style.setProperty("--yaw", `${(arc * direction * (onMobile ? 29 : 52)).toFixed(2)}deg`);
-  product.style.setProperty("--scale", (mix(from.scale, to.scale, ease) + arc * .06 - afterLanding * .09).toFixed(3));
-  product.style.setProperty("--visibility", visibility.toFixed(3));
+  product.style.setProperty("--scale", (mix(from.scale, to.scale, ease) + arc * .06).toFixed(3));
+  product.style.setProperty("--shadow-opacity", (1 - (index === 2 ? ease * .8 : 0)).toFixed(3));
 
-  if (model && visibility > 0) {
+  if (model) {
     const startPose = poses[index];
     const endPose = poses[index + 1];
     const roll = [36, -143, 69][index] * arc;
@@ -162,6 +167,7 @@ reducedMotion.addEventListener("change", updateMotion);
 document.addEventListener("visibilitychange", queueFrame);
 document.fonts.ready.then(measureTravel);
 new ResizeObserver(measureTravel).observe(journey);
+new ResizeObserver(measureTravel).observe(document.querySelector(".handoff"));
 
 const revealObserver = new IntersectionObserver((entries, observer) => {
   for (const entry of entries) {
