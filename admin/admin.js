@@ -1,4 +1,4 @@
-'use strict';
+import { productOrderUrl } from '../product-order.js';
 
 const byId = (id) => document.getElementById(id);
 const categories = {
@@ -381,6 +381,11 @@ function openPreview() {
   byId('preview-name').textContent = preview.name || 'Nome do produto';
   byId('preview-details').textContent = [preview.brand, preview.size].filter(Boolean).join(' · ');
   byId('preview-description').textContent = preview.description || 'Descrição do produto';
+  const order = byId('preview-order');
+  const orderUrl = productOrderUrl(content.settings.whatsapp, preview);
+  order.hidden = !orderUrl;
+  if (orderUrl) order.href = orderUrl;
+  else order.removeAttribute('href');
   const needsReview = {
     draft: 'Esta ação coloca o produto no catálogo público.',
     published: 'Esta ação atualiza o produto no catálogo público.',

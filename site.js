@@ -1,6 +1,10 @@
+import { bottlePose, bottleStopAngle } from './product-poses.js';
+import { productOrderUrl } from './product-order.js';
+
 document.documentElement.dataset.js = "true";
 
 const mobile = matchMedia("(max-width: 51rem)");
+const compactRenderer = matchMedia("(max-width: 51rem), (pointer: coarse)").matches;
 const reducedMotion = matchMedia("(prefers-reduced-motion: reduce)");
 const motionAllowed = () => !reducedMotion.matches;
 
@@ -32,17 +36,11 @@ const product = document.querySelector("[data-product]");
 const canvas = product.querySelector(".product-canvas");
 const handoff = document.querySelector(".handoff");
 const stops = Array.from(journey.querySelectorAll("[data-product-stop]"));
-const poses = [
-  { yaw: -11, pitch: 9 },
-  { yaw: 339, pitch: -13 },
-  { yaw: 718, pitch: 17 },
-  { yaw: 728, pitch: 2 },
-];
-const rollArcs = [36, -143, 69];
-const pitchArcs = [43, -59, 54];
+const sequenceView = product.querySelector(".product-sequence");
 let travel;
 let frame = 0;
 let model = null;
+let sequence = null;
 let modelLoading = false;
 let lastPosition;
 let lastLanding;
@@ -75,7 +73,7 @@ function measureTravel() {
       x: location.left - box.left,
       y,
       pageY,
-      angle: Number(onMobile ? settings.mobileRotation : settings.rotation),
+      angle: bottleStopAngle(index, onMobile),
       scale,
     };
   });
@@ -98,7 +96,7 @@ function drawProduct(timestamp) {
   const last = points.at(-1);
   if (position > last.at + height) return;
 
-  const idle = onMobile ? 0 : clamp(1 - position / 170, 0, 1);
+  const idle = compactRenderer || onMobile || sequence ? 0 : clamp(1 - position / 170, 0, 1);
   if (!idle && position === lastPosition) return;
   lastPosition = position;
 
@@ -133,14 +131,14 @@ function drawProduct(timestamp) {
     lastContact = contact;
   }
 
-  if (model) {
-    const startPose = poses[index];
-    const endPose = poses[index + 1];
-    model.draw({
-      angle: angle + rollArcs[index] * arc * (onMobile ? .82 : 1),
-      yaw: mix(startPose.yaw, endPose.yaw, ease) + (index === finalStep ? 42 * arc : 0) + floating * 7,
-      pitch: mix(startPose.pitch, endPose.pitch, ease) + pitchArcs[index] * arc + (idle ? Math.cos(timestamp / 1530) * idle * 4 : 0),
-    });
+  if (sequence) {
+    sequence.draw(index, progress);
+    if (product.dataset.renderer !== "sequence") product.dataset.renderer = "sequence";
+  } else if (model) {
+    const pose = bottlePose(index, progress, onMobile);
+    pose.yaw += floating * 7;
+    if (idle) pose.pitch += Math.cos(timestamp / 1530) * idle * 4;
+    model.draw(pose);
   } else {
     const direction = Math.sign(to.x - from.x);
     const tumble = arc * (onMobile ? 19 : index === 1 ? 74 : 36) * direction;
@@ -156,14 +154,25 @@ function queueFrame() {
   }
 }
 
+async function useProductSequence() {
+  const { createProductSequence } = await import("./product-sequence.js");
+  sequence = await createProductSequence(sequenceView);
+  lastPosition = undefined;
+  queueFrame();
+}
+
 async function loadBottleModel() {
-  if (!motionAllowed() || model || modelLoading) return;
+  if (!motionAllowed() || model || sequence || modelLoading) return;
   modelLoading = true;
   try {
+    if (compactRenderer) {
+      await useProductSequence();
+      return;
+    }
+
     const logo = product.querySelector(".product-print img");
     const [{ createBottleScene }] = await Promise.all([import("./product-3d.js"), logo.decode()]);
-    const compact = mobile.matches || matchMedia("(pointer: coarse)").matches;
-    const renderer = createBottleScene(canvas, logo, { compact });
+    const renderer = createBottleScene(canvas, logo);
 
     const resize = () => {
       renderer.resize(canvas.clientWidth, canvas.clientHeight);
@@ -181,9 +190,10 @@ async function loadBottleModel() {
       model = null;
       lastPosition = undefined;
       queueFrame();
+      useProductSequence().catch(() => {});
     }, { once: true });
   } catch {
-    // Browsers without WebGL retain the lightweight product image.
+    if (!compactRenderer) await useProductSequence().catch(() => {});
   } finally {
     modelLoading = false;
   }
@@ -221,7 +231,9 @@ const categorySelect = document.querySelector("#catalog-category");
 const catalogGrid = document.querySelector("[data-catalog-grid]");
 const catalogStatus = document.querySelector("[data-catalog-status]");
 
-function renderCatalog(products) {
+const catalogOrder = document.querySelector("#catalog-order");
+
+function renderCatalog(products, whatsapp) {
   const category = categorySelect.value;
   const visible = products.filter((product) => !category || product.category === category);
   catalogStatus.textContent = visible.length ? `${visible.length} ${visible.length === 1 ? "item" : "itens"}` : "Nenhum item nessa categoria.";
@@ -252,6 +264,15 @@ function renderCatalog(products) {
     description.className = "catalog-card-description";
     description.textContent = item.description;
     body.append(metadata, title, description);
+
+    const orderUrl = productOrderUrl(whatsapp, item);
+    if (orderUrl) {
+      const order = catalogOrder.content.firstElementChild.cloneNode(true);
+      order.href = orderUrl;
+      order.setAttribute("aria-label", "Pedir " + item.name + " pelo WhatsApp");
+      body.append(order);
+    }
+
     article.append(picture, body);
     return article;
   });
@@ -291,8 +312,8 @@ async function loadSiteContent() {
     document.querySelector("[data-catalog-tools]").hidden = false;
     document.querySelector("[data-catalog-empty]").hidden = true;
     catalogGrid.hidden = false;
-    renderCatalog(products);
-    categorySelect.addEventListener("change", () => renderCatalog(products));
+    renderCatalog(products, settings?.whatsapp);
+    categorySelect.addEventListener("change", () => renderCatalog(products, settings?.whatsapp));
   } catch {
     // The built-in contact information remains available when the catalog is offline.
   }

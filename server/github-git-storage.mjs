@@ -42,10 +42,20 @@ function runGit(args, { cwd, env, input, maximum = 16_384, allowFailure = false 
   return new Promise((resolve, reject) => {
     const child = execFile('git', args, {
       cwd, env, timeout: 18_000, maxBuffer: maximum, encoding: 'buffer', windowsHide: true,
-    }, (error, stdout) => {
+    }, (error, stdout, stderr) => {
       if (!error) resolve(stdout);
       else if (allowFailure) resolve(null);
-      else reject(unavailable());
+      else {
+        const operation = args[0] === '-c' ? args[4] : args[0];
+        const detail = stderr?.toString('utf8') ?? '';
+        const reason = error.killed ? 'timeout' :
+          /Permission denied \(publickey\)/i.test(detail) ? 'ssh-denied' :
+          /Host key verification failed/i.test(detail) ? 'host-key' :
+          /not found|cannot run ssh/i.test(detail) ? 'command-or-repository-unavailable' :
+          /connection|broken pipe/i.test(detail) ? 'connection' : 'command-failed';
+        console.warn(`[armazenamento] Git ${operation}: ${reason}`);
+        reject(unavailable());
+      }
     });
     child.stdin.on('error', () => {});
     child.stdin.end(input);
@@ -245,16 +255,29 @@ export function openGitHubGitStore(repository, encodedPrivateKey) {
     remote: `ssh://git@ssh.github.com:443/${repository}.git`,
     async verify() {
       if (privacyValidUntil > Date.now()) return;
+      let status;
       try {
         const response = await fetch(`https://api.github.com/repos/${repository}`, {
           headers: { Accept: 'application/vnd.github+json', 'User-Agent': 'farmaformula-tiangua' },
-          redirect: 'error',
+          redirect: 'manual',
           signal: AbortSignal.timeout(5000),
         });
         void response.body?.cancel().catch(() => {});
-        if (response.status !== 404) throw unavailable();
+        status = response.status;
+        if (status === 403 || status === 429) {
+          // An anonymous API quota is shared by services using the same outbound IP.
+          const fallback = await fetch(`https://github.com/${repository}`, {
+            headers: { 'User-Agent': 'farmaformula-tiangua' },
+            redirect: 'manual',
+            signal: AbortSignal.timeout(5000),
+          });
+          void fallback.body?.cancel().catch(() => {});
+          status = fallback.status;
+        }
+        if (status !== 404) throw unavailable();
         privacyValidUntil = Date.now() + 10 * cacheDuration;
       } catch {
+        console.warn(`[armazenamento] Verificação de privacidade indisponível (${status ?? 'rede'})`);
         throw unavailable();
       }
     },
