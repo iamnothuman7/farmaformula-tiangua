@@ -31,6 +31,7 @@ O repositório privado mantém os dados entre reinícios do Render. Rascunhos fi
 - Marca, imagem institucional da loja e canais de atendimento. [Farmafórmula Tianguá](https://bio.site/farmaformulatiangua)
 - Retrato de Luciana Fraga e participação no Saber FACIBI. Os fundos foram removidos com ImageGen, a partir das imagens publicadas. [Retrato original](https://www.instagram.com/reel/DgNXr0MhC_1/) · [Foto do evento](https://www.instagram.com/p/DgPwQmLpdUc/?img_index=2)
 - Cena da entrega. A pose de Luciana com a palma aberta foi produzida no ImageGen a partir do retrato original. O frasco renderizado pelo site pousa sobre a mão no fim da rolagem.
+- Capa de compartilhamento. O ImageGen combinou a marca da unidade, o frasco marfim, órbitas em fundo verde e o título “O cuidado toma forma.” A imagem final é `assets/capa-compartilhamento.jpg` em 1600 × 900.
 - Frasco ilustrativo. O modelo procedural é usado na animação. A imagem alternativa foi criada no ImageGen a partir do pedido de um frasco de farmácia marfim em fundo transparente, com tampa estriada e rótulo claro para receber a marca da unidade.
 - Experiência de rolagem e movimento usada como referência criativa. [Vídeo de referência](https://vt.tiktok.com/ZSsSXMeRP/)
 - Three.js 0.187.0, Instrument Serif e Manrope. As respectivas licenças estão em `assets/`.

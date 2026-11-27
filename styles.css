@@ -129,12 +129,12 @@ figure, h1, h2, h3, p { margin: 0; }
   mask-image: radial-gradient(ellipse 80% 70% at 67% 57%, black, transparent);
 }
 .hero-art::after { content: ""; position: absolute; inset: 0 0 auto; height: 11rem; background: linear-gradient(#0c201684, transparent); }
-.hero-inner { position: relative; z-index: 3; pointer-events: none; }
+.hero-inner { position: relative; pointer-events: none; }
 .hero-inner a { pointer-events: auto; }
-.hero .eyebrow { position: absolute; top: clamp(7.9rem, 15svh, 11rem); left: 50%; width: max-content; max-width: 100%; transform: translateX(-50%); color: #dbf1a8; }
-.hero h1 { position: absolute; left: 0; right: 0; top: clamp(10.5rem, 21svh, 15.5rem); font-size: clamp(3.75rem, 8.55vw, 9.3rem); font-weight: 800; line-height: .94; letter-spacing: -.085em; text-align: center; }
+.hero .eyebrow { position: absolute; z-index: 3; top: clamp(7.9rem, 15svh, 11rem); left: 50%; width: max-content; max-width: 100%; transform: translateX(-50%); color: #dbf1a8; }
+.hero h1 { position: absolute; z-index: 1; left: 0; right: 0; top: clamp(10.5rem, 21svh, 15.5rem); font-size: clamp(3.75rem, 8.55vw, 9.3rem); font-weight: 800; line-height: .94; letter-spacing: -.085em; text-align: center; }
 .hero h1 em { color: var(--lime); font: italic 400 1.18em/.7 var(--serif); letter-spacing: -.045em; white-space: nowrap; }
-.hero-action { position: absolute; left: 0; bottom: 17%; max-width: min(25%, 16rem); }
+.hero-action { position: absolute; z-index: 3; left: 0; bottom: 17%; max-width: min(25%, 16rem); }
 .hero-lead { margin-bottom: 1.15rem; color: #edf3e6; font-size: clamp(1rem, 1.25vw, 1.2rem); line-height: 1.55; }
 .hero-stop { left: 50%; top: 61%; }
 .orbit { position: absolute; top: 62%; left: 50%; border: 1px solid #cbe89c42; border-radius: 50%; }
