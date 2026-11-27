@@ -136,7 +136,7 @@ figure, h1, h2, h3, p { margin: 0; }
 .hero h1 em { color: var(--lime); font: italic 400 1.18em/.7 var(--serif); letter-spacing: -.045em; white-space: nowrap; }
 .hero-action { position: absolute; z-index: 3; left: 0; bottom: 17%; max-width: min(25%, 16rem); }
 .hero-lead { margin-bottom: 1.15rem; color: #edf3e6; font-size: clamp(1rem, 1.25vw, 1.2rem); line-height: 1.55; }
-.hero-stop { left: 50%; top: 61%; }
+.hero-stop { left: 50%; top: 58.6%; }
 .orbit { position: absolute; top: 62%; left: 50%; border: 1px solid #cbe89c42; border-radius: 50%; }
 .orbit-main { --rotation: -18deg; width: min(46rem, 63vw); aspect-ratio: 2.35; animation-duration: 53s; }
 .orbit-slant { --rotation: 13deg; width: min(49rem, 70vw); aspect-ratio: 2.85; border-color: #e9f7d126; animation-duration: 64s; animation-direction: reverse; }
@@ -164,7 +164,7 @@ html[data-moving="true"] :is(.orbit, .portrait-rail) { animation-play-state: run
 .product {
   position: absolute;
   width: var(--bottle-width);
-  left: 50%; top: 61%;
+  left: 50%; top: 58.6%;
   transform: translate(-50%, -50%);
   isolation: isolate;
 }
@@ -178,7 +178,7 @@ html[data-moving="true"] :is(.orbit, .portrait-rail) { animation-play-state: run
 .journey[data-motion="true"] .product-stage { position: sticky; top: 0; height: 100svh; }
 .journey[data-motion="true"] .product {
   left: 0; top: 0;
-  transform: translate3d(var(--x, 50vw), var(--y, 61svh), 0) translate(-50%, -50%) scale(var(--scale, 1));
+  transform: translate3d(var(--x, 50vw), var(--y, 58.6svh), 0) translate(-50%, -50%) scale(var(--scale, 1));
   will-change: transform;
 }
 .journey[data-motion="true"] .product-body { transform: perspective(900px) rotateY(var(--yaw, 0deg)) rotate(var(--tilt, -13deg)); }
