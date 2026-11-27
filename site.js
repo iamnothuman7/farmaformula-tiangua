@@ -30,12 +30,13 @@ document.addEventListener("keydown", (event) => {
 const journey = document.querySelector("[data-journey]");
 const product = document.querySelector("[data-product]");
 const canvas = product.querySelector(".product-canvas");
+const handoff = document.querySelector(".handoff");
 const stops = Array.from(journey.querySelectorAll("[data-product-stop]"));
 const poses = [
   { yaw: -11, pitch: 9 },
   { yaw: 339, pitch: -13 },
   { yaw: 718, pitch: 17 },
-  { yaw: 736, pitch: -5 },
+  { yaw: 728, pitch: 2 },
 ];
 let travel;
 let frame = 0;
@@ -59,8 +60,9 @@ function measureTravel() {
   const points = stops.map((stop, index) => {
     const location = stop.getBoundingClientRect();
     const settings = stop.dataset;
-    const scale = Number(onMobile ? settings.mobileScale : settings.scale);
-    const padding = stop.hasAttribute("data-palm") ? bottleHeight * scale * .48 : 0;
+    const onPalm = stop.hasAttribute("data-palm");
+    const scale = onPalm ? handoff.clientWidth * .093 / product.offsetWidth : Number(onMobile ? settings.mobileScale : settings.scale);
+    const padding = onPalm ? bottleHeight * scale * .512 : 0;
     const pageY = location.top - box.top - padding;
     const y = index === 0 ? location.top - box.top : height * Number(onMobile ? settings.mobileScreenY : settings.screenY);
     return {
@@ -100,13 +102,18 @@ function drawProduct(timestamp) {
   const tumble = arc * (onMobile ? 19 : index === 1 ? 74 : 36) * direction;
   const fromTop = Math.min(0, stickyEnd - position);
   const bottleY = position >= last.at ? last.pageY - position : mix(from.y, to.y, ease) + fall;
+  const landing = index === points.length - 2 ? ease : 0;
+  const contact = index === points.length - 2 ? clamp((progress - .78) / .22, 0, 1) : 0;
 
   product.style.setProperty("--x", `${mix(from.x, to.x, ease).toFixed(2)}px`);
   product.style.setProperty("--y", `${(bottleY - fromTop).toFixed(2)}px`);
   product.style.setProperty("--tilt", `${(mix(from.angle, to.angle, ease) + tumble).toFixed(2)}deg`);
   product.style.setProperty("--yaw", `${(arc * direction * (onMobile ? 29 : 52)).toFixed(2)}deg`);
-  product.style.setProperty("--scale", (mix(from.scale, to.scale, ease) + arc * .06).toFixed(3));
-  product.style.setProperty("--shadow-opacity", (1 - (index === 2 ? ease * .8 : 0)).toFixed(3));
+  product.style.setProperty("--scale", (mix(from.scale, to.scale, ease) + arc * (index === points.length - 2 ? 0 : .06)).toFixed(3));
+  product.style.setProperty("--shadow-opacity", (1 - landing).toFixed(3));
+  product.style.setProperty("--shadow-distance", `${mix(22, 2, landing).toFixed(2)}px`);
+  product.style.setProperty("--shadow-blur", `${mix(22, 3, landing).toFixed(2)}px`);
+  handoff.style.setProperty("--contact", (contact * contact).toFixed(3));
 
   if (model) {
     const startPose = poses[index];
@@ -167,7 +174,7 @@ reducedMotion.addEventListener("change", updateMotion);
 document.addEventListener("visibilitychange", queueFrame);
 document.fonts.ready.then(measureTravel);
 new ResizeObserver(measureTravel).observe(journey);
-new ResizeObserver(measureTravel).observe(document.querySelector(".handoff"));
+new ResizeObserver(measureTravel).observe(handoff);
 
 const revealObserver = new IntersectionObserver((entries, observer) => {
   for (const entry of entries) {
